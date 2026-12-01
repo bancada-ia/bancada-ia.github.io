@@ -46,12 +46,9 @@ function layer(n, depth) {
   const bg = n % 2 ? '#F2B84B' : '#17181A';
   const fg = n % 2 ? '#17181A' : '#F5F4EF';
   let s = `<path d="${SQ}" fill="${bg}"/>`
-    + `<path d="M12 25.5L10.2 32.5M28 25.5L29.8 32.5" stroke="${fg}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`
-    + `<path d="M10.95 29.4H29.05" stroke="${fg}" stroke-width="1.2" stroke-linecap="round"/>`
-    + `<rect x="10" y="23" width="20" height="3" rx="0.8" fill="${fg}"/>`
-    + `<rect x="6.5" y="20" width="27" height="3.6" rx="1.3" fill="${fg}"/>`
-    + `<rect x="18.4" y="24.1" width="3.2" height="0.9" rx="0.45" fill="${bg}"/>`
-    + `<rect x="14.4" y="20" width="11.2" height="0.8" rx="0.4" fill="${bg}" opacity="0.28"/>`;
+    + `<rect x="7" y="20" width="26" height="3.5" rx="1.75" fill="${fg}"/>`
+    + `<rect x="10.5" y="22" width="3" height="10" rx="1.5" fill="${fg}"/>`
+    + `<rect x="26.5" y="22" width="3" height="10" rx="1.5" fill="${fg}"/>`;
   if (n < depth) s += `<g transform="translate(14 8) scale(0.3)">${layer(n + 1, depth)}</g>`;
   return s;
 }
@@ -61,6 +58,15 @@ const boot = document.getElementById('boot'); if (boot) boot.innerHTML = logoAni
 
 /* ---------- prompt de exportação ---------- */
 const PROMPT = `Quero publicar o projeto desta conversa para que outras pessoas consigam replicar na IA delas. Escreva um relato completo em Markdown.
+
+CABEÇALHO (obrigatório, no topo do arquivo, exatamente neste formato)
+---
+titulo: (nome curto e claro do projeto, até 80 caracteres)
+o_que_faz: (uma frase dizendo o que o projeto faz, até 200 caracteres)
+para_que_serve: (2 a 4 frases: que problema resolve e quem pode aproveitar)
+ia: (Claude, ChatGPT, Gemini, Copilot ou Outra)
+categoria: (Automação, Planilhas, Sites e apps, Documentos, Estudo ou Outros)
+---
 
 PRIVACIDADE (obrigatório)
 - Troque todo dado real por dado fictício plausível: nomes de pessoas, locais, instituições, números de série, valores, links, IDs de arquivos e de planilhas.
@@ -78,7 +84,21 @@ ESTRUTURA
 8. Como replicar: roteiro direto para a próxima pessoa
 9. Lacunas: o que você não consegue ver nesta conversa e o autor deve completar
 
+O cabeçalho também deve seguir as regras de privacidade.
+
 Entregue como arquivo .md para download. Se não puder gerar arquivo, entregue o texto inteiro num único bloco de código.`;
+
+/* ---------- cabeçalho do relato ---------- */
+const FM = /^\s*---\s*\n([\s\S]*?)\n---\s*(\n|$)/;
+function parseHeader(md) {
+  const m = (md || '').match(FM);
+  if (!m) return null;
+  const o = {};
+  m[1].split('\n').forEach((l) => { const i = l.indexOf(':'); if (i > 0) o[l.slice(0, i).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')] = l.slice(i + 1).trim(); });
+  return o;
+}
+const stripHeader = (md) => (md || '').replace(FM, '');
+const pick = (v, list) => list.find((x) => x.toLowerCase() === (v || '').trim().toLowerCase());
 
 /* ---------- varredura de dados sensíveis ---------- */
 function scan(text) {
@@ -330,7 +350,7 @@ async function viewProjeto(id) {
   let liked = false;
   try { liked = (await getDoc(doc(db, 'projects', id, 'util', S.user.uid))).exists(); } catch (e) {}
   const mine = p.authorUid === S.user.uid;
-  const html = DOMPurify.sanitize(marked.parse(p.md || ''), { FORBID_TAGS: ['style', 'form', 'input'], FORBID_ATTR: ['style'] });
+  const html = DOMPurify.sanitize(marked.parse(stripHeader(p.md)), { FORBID_TAGS: ['style', 'form', 'input'], FORBID_ATTR: ['style'] });
   shell(`<div class="row" style="gap:24px;align-items:flex-start">
     <article class="stack" style="flex:999 1 560px;min-width:0;gap:20px">
       <a href="#/" class="nav" style="padding:0;color:#2B59C3">← Voltar ao feed</a>
@@ -399,7 +419,7 @@ async function viewProjeto(id) {
 function viewPublicar() {
   shell(`<div class="stack" style="max-width:820px;margin:0 auto;gap:24px">
     <div class="stack" style="gap:6px"><h1>Compartilhar projeto</h1>
-    <p class="muted" style="margin:0">Dois passos: gere o relato na IA onde você fez o projeto e depois preencha os dados abaixo.</p></div>
+    <p class="muted" style="margin:0">Dois passos: gere o relato na IA onde você fez o projeto e cole abaixo. O título, o resumo e o "para que serve" vêm preenchidos pela IA; é só conferir.</p></div>
     <section class="card stack" style="padding:24px;gap:14px">
       <div class="row" style="justify-content:space-between;gap:12px"><h2>1. Gere o relato na sua IA</h2><button class="btn pri" id="cpp">Copiar prompt</button></div>
       <p class="muted" style="margin:0;font-size:14px">Abra a conversa em que o projeto foi feito (Claude, ChatGPT, Gemini...), cole este prompt e baixe o arquivo .md que ela devolver. Se o projeto passou por várias conversas, rode na principal e complete as lacunas que ela apontar.</p>
@@ -433,7 +453,24 @@ function viewPublicar() {
     </form></div>`);
   document.getElementById('cpp').onclick = async (e) => { if (await copy(PROMPT)) { e.target.textContent = 'Prompt copiado'; } };
   const md = document.getElementById('md'), drop = document.getElementById('drop'), file = document.getElementById('file'), info = document.getElementById('mdinfo');
-  const showInfo = () => { info.textContent = md.value ? `${md.value.length.toLocaleString('pt-BR')} caracteres` : ''; };
+  const form = document.getElementById('f');
+  const fill = () => {
+    const h = parseHeader(md.value);
+    if (!h) return false;
+    const set = (name, v) => { const el = form.elements[name]; if (el && v && !el.value.trim()) el.value = v; };
+    set('title', (h.titulo || '').slice(0, 120));
+    set('summary', (h.o_que_faz || '').slice(0, 200));
+    set('purpose', (h.para_que_serve || '').slice(0, 2000));
+    const ia = pick(h.ia, IAS); if (ia) form.elements.ia.value = ia;
+    const cat = pick(h.categoria, CATS); if (cat) form.elements.cat.value = cat;
+    return true;
+  };
+  const showInfo = () => {
+    const fence = md.value.trim().match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/);
+    if (fence) md.value = fence[1];
+    const ok = fill();
+    info.textContent = md.value ? `${md.value.length.toLocaleString('pt-BR')} caracteres${ok ? ' · título, resumo, para que serve, IA e categoria preenchidos pelo cabeçalho (confira)' : ''}` : '';
+  };
   md.addEventListener('input', showInfo);
   document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => {
     document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
@@ -443,7 +480,7 @@ function viewPublicar() {
     if (!f) return;
     if (f.size > 550000) { toast('Arquivo grande demais (máx. 500 KB)'); return; }
     const r = new FileReader();
-    r.onload = () => { md.value = r.result; info.textContent = `${f.name} carregado · ${md.value.length.toLocaleString('pt-BR')} caracteres`; };
+    r.onload = () => { md.value = r.result; showInfo(); info.textContent = `${f.name} carregado · ` + info.textContent; };
     r.readAsText(f, 'utf-8');
   };
   file.onchange = () => readFile(file.files[0]);
