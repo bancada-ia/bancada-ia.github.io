@@ -419,93 +419,145 @@ async function viewProjeto(id) {
 function viewPublicar() {
   shell(`<div class="stack" style="max-width:820px;margin:0 auto;gap:24px">
     <div class="stack" style="gap:6px"><h1>Compartilhar projeto</h1>
-    <p class="muted" style="margin:0">Dois passos: gere o relato na IA onde você fez o projeto e cole abaixo. O título, o resumo e o "para que serve" vêm preenchidos pela IA; é só conferir.</p></div>
+    <p class="muted" style="margin:0">Copie o prompt, rode na IA onde fez o projeto e suba o arquivo .md que ela devolver. O site lê título, resumo, para que serve, IA e categoria sozinho. Pode subir vários projetos de uma vez.</p></div>
     <section class="card stack" style="padding:24px;gap:14px">
       <div class="row" style="justify-content:space-between;gap:12px"><h2>1. Gere o relato na sua IA</h2><button class="btn pri" id="cpp">Copiar prompt</button></div>
-      <p class="muted" style="margin:0;font-size:14px">Abra a conversa em que o projeto foi feito (Claude, ChatGPT, Gemini...), cole este prompt e baixe o arquivo .md que ela devolver. Se o projeto passou por várias conversas, rode na principal e complete as lacunas que ela apontar.</p>
-      <pre class="prompt">${esc(PROMPT)}</pre>
+      <p class="muted" style="margin:0;font-size:14px">Abra a conversa em que o projeto foi feito (Claude, ChatGPT, Gemini...), cole o prompt e baixe o .md. Repita em cada conversa se quiser publicar vários projetos.</p>
+      <details><summary class="muted" style="cursor:pointer;font-size:14px">Ver o prompt</summary><pre class="prompt" style="margin-top:10px">${esc(PROMPT)}</pre></details>
     </section>
-    <form class="card stack" id="f" style="padding:24px;gap:18px" novalidate>
-      <h2>2. Dados do projeto</h2>
-      <label class="lbl">Título<input class="inp" name="title" required maxlength="120" placeholder="Ex.: Painel de links da equipe"></label>
-      <label class="lbl">O que faz, em uma frase<input class="inp" name="summary" required maxlength="200" placeholder="Aparece no card do feed"></label>
-      <label class="lbl">Para que serve e para quem<textarea class="inp" name="purpose" rows="3" maxlength="2000" placeholder="Que problema resolve, quem pode aproveitar"></textarea></label>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">
-        <label class="lbl">IA usada<select class="inp" name="ia">${IAS.map((x) => `<option>${x}</option>`).join('')}</select></label>
-        <label class="lbl">Categoria<select class="inp" name="cat">${CATS.map((x) => `<option>${x}</option>`).join('')}</select></label>
-      </div>
-      <div class="lbl">Relato (.md)
-        <div class="row" style="gap:8px"><button type="button" class="chip on" data-tab="colar">Colar texto</button><button type="button" class="chip" data-tab="anexar">Anexar arquivo .md</button></div>
-        <textarea class="inp mono" id="md" rows="10" style="font-size:13px" placeholder="Cole aqui o texto que a IA gerou"></textarea>
-        <label class="drop" id="drop" hidden>Arraste o arquivo .md aqui ou <span style="color:#2B59C3;font-weight:600">escolha no computador</span><input type="file" id="file" accept=".md,.markdown,.txt,text/markdown,text/plain" class="sr"></label>
-        <span class="hint" id="mdinfo"></span>
-      </div>
-      <label class="lbl">Pasta de anexos no Google Drive (opcional)<input class="inp" name="drive" maxlength="300" placeholder="https://drive.google.com/drive/folders/...">
-        <span class="hint">Coloque PDFs, HTMLs e imagens numa pasta sua e compartilhe como "Qualquer pessoa com o link pode ver". Confira que nada nela tem dados reais.</span></label>
+    <section class="card stack" style="padding:24px;gap:14px">
+      <h2>2. Suba os arquivos .md</h2>
+      <label class="drop" id="drop">Arraste um ou mais arquivos .md aqui ou <span style="color:#2B59C3;font-weight:600">escolha no computador</span><input type="file" id="file" multiple accept=".md,.markdown,.txt,text/markdown,text/plain" class="sr"></label>
+      <details id="pasteBox"><summary class="muted" style="cursor:pointer;font-size:14px">A IA não gerou arquivo? Cole o texto</summary>
+        <div class="stack" style="gap:10px;margin-top:10px"><textarea class="inp mono" id="paste" rows="8" style="font-size:13px" placeholder="Cole aqui o texto que a IA gerou"></textarea>
+        <button type="button" class="btn" id="addPaste" style="align-self:flex-start">Adicionar à lista</button></div></details>
+      <div class="stack" id="items" style="gap:12px"></div>
+    </section>
+    <section class="card stack" style="padding:24px;gap:14px" id="final" hidden>
+      <h2>3. Confirme e publique</h2>
       <fieldset style="border:1px solid #F2D9A0;background:#FFF9EB;border-radius:10px;padding:16px 18px;margin:0;display:flex;flex-direction:column;gap:10px;font-size:14px">
         <legend style="font-weight:600;padding:0 6px">Antes de publicar, confirme</legend>
         <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" class="ck" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">Nomes, locais, números e links reais foram trocados por dados fictícios.</label>
         <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" class="ck" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">Não há CPF, e-mail, telefone, senha, chave de API ou documento interno.</label>
-        <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" class="ck" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">Li o relato inteiro e a pasta de anexos também está limpa.</label>
+        <label class="row" style="gap:10px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" class="ck" style="width:18px;height:18px;margin-top:2px;flex-shrink:0">Li os relatos e as pastas de anexos (se houver) também estão limpas.</label>
       </fieldset>
       <div id="msg"></div>
-      <div class="row" style="justify-content:flex-end;gap:10px"><a class="btn" href="#/">Cancelar</a><button class="btn pri" id="pub">Publicar na bancada</button></div>
-    </form></div>`);
-  document.getElementById('cpp').onclick = async (e) => { if (await copy(PROMPT)) { e.target.textContent = 'Prompt copiado'; } };
-  const md = document.getElementById('md'), drop = document.getElementById('drop'), file = document.getElementById('file'), info = document.getElementById('mdinfo');
-  const form = document.getElementById('f');
-  const fill = () => {
-    const h = parseHeader(md.value);
-    if (!h) return false;
-    const set = (name, v) => { const el = form.elements[name]; if (el && v && !el.value.trim()) el.value = v; };
-    set('title', (h.titulo || '').slice(0, 120));
-    set('summary', (h.o_que_faz || '').slice(0, 200));
-    set('purpose', (h.para_que_serve || '').slice(0, 2000));
-    const ia = pick(h.ia, IAS); if (ia) form.elements.ia.value = ia;
-    const cat = pick(h.categoria, CATS); if (cat) form.elements.cat.value = cat;
-    return true;
+      <div class="row" style="justify-content:flex-end;gap:10px"><a class="btn" href="#/">Cancelar</a><button class="btn pri" id="pub">Publicar</button></div>
+    </section></div>`);
+
+  const items = [];
+  const box = document.getElementById('items'), fin = document.getElementById('final'), pubBtn = document.getElementById('pub');
+  document.getElementById('cpp').onclick = async (e) => { if (await copy(PROMPT)) e.target.textContent = 'Prompt copiado'; };
+
+  const firstHeading = (md) => ((md.match(/^#\s+(.+)$/m) || [])[1] || '').trim();
+  const addItem = (raw, name) => {
+    let md = (raw || '').trim();
+    const fence = md.match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/); if (fence) md = fence[1].trim();
+    if (md.length < 50) { toast(`${name || 'Texto'}: relato curto demais`); return; }
+    const h = parseHeader(md) || {};
+    items.push({
+      name: name || 'Texto colado', md, header: !!parseHeader(md),
+      title: (h.titulo || firstHeading(stripHeader(md)) || '').slice(0, 120),
+      summary: (h.o_que_faz || '').slice(0, 200),
+      purpose: (h.para_que_serve || '').slice(0, 2000),
+      ia: pick(h.ia, IAS) || 'Outra', cat: pick(h.categoria, CATS) || 'Outros', drive: '', status: '',
+    });
+    render();
   };
-  const showInfo = () => {
-    const fence = md.value.trim().match(/^```[a-zA-Z]*\n([\s\S]*?)\n```$/);
-    if (fence) md.value = fence[1];
-    const ok = fill();
-    info.textContent = md.value ? `${md.value.length.toLocaleString('pt-BR')} caracteres${ok ? ' · título, resumo, para que serve, IA e categoria preenchidos pelo cabeçalho (confira)' : ''}` : '';
+  const problems = (it) => {
+    const p = [];
+    if (!it.title) p.push('falta o título');
+    if (!it.summary) p.push('falta a frase do que faz');
+    if (it.md.length > 600000) p.push('relato acima de 600 mil caracteres');
+    if (it.drive && !/^https:\/\/drive\.google\.com\//.test(it.drive)) p.push('link de anexos não é do Google Drive');
+    const s = scan([it.title, it.summary, it.purpose, it.md].join('\n'));
+    if (s.length) p.push('possíveis dados reais: ' + s.join('; '));
+    return p;
   };
-  md.addEventListener('input', showInfo);
-  document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => {
-    document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-    const anexar = b.dataset.tab === 'anexar'; drop.hidden = !anexar; md.hidden = anexar;
+  function render() {
+    fin.hidden = !items.length;
+    pubBtn.textContent = items.length > 1 ? `Publicar ${items.length} projetos` : 'Publicar';
+    box.innerHTML = items.map((it, i) => {
+      const pr = problems(it);
+      const open = pr.length || !it.header;
+      return `<div class="card stack" style="padding:16px 18px;gap:10px;${it.status === 'ok' ? 'border-color:#9CC9A4;background:#F3FAF4' : ''}">
+        <div class="row" style="justify-content:space-between;gap:10px;flex-wrap:nowrap;align-items:flex-start">
+          <div class="stack" style="gap:4px;min-width:0">
+            <span class="row" style="gap:6px"><span class="tag">${esc(it.cat)}</span><span class="tag ia">${esc(it.ia)}</span><span class="muted mono" style="font-size:12px">${esc(it.name)}</span></span>
+            <strong style="font:600 17px 'Space Grotesk',sans-serif">${esc(it.title || 'Sem título')}</strong>
+            <span class="muted" style="font-size:14px">${esc(it.summary || '')}</span>
+          </div>
+          ${it.status === 'ok' ? '<span class="tag" style="background:#DFF1E2;color:#1F6B2E">Publicado</span>' : `<button type="button" class="nav" data-rm="${i}" style="color:#8A2D1C;flex-shrink:0">Remover</button>`}
+        </div>
+        ${!it.header && it.status !== 'ok' ? '<p class="note warn" style="margin:0">Este arquivo veio sem o cabeçalho do prompt. Preencha os dados abaixo ou gere de novo com o prompt atual.</p>' : ''}
+        ${pr.length && it.status !== 'ok' ? `<p class="note err" style="margin:0">${pr.map(esc).join('<br>')}</p>` : ''}
+        ${it.status && it.status !== 'ok' ? `<p class="note err" style="margin:0">${esc(it.status)}</p>` : ''}
+        ${it.status === 'ok' ? '' : `<details${open ? ' open' : ''}><summary class="muted" style="cursor:pointer;font-size:14px">Conferir ou editar os dados</summary>
+          <div class="stack" style="gap:12px;margin-top:12px">
+            <label class="lbl">Título<input class="inp" data-i="${i}" data-k="title" maxlength="120" value="${esc(it.title)}"></label>
+            <label class="lbl">O que faz, em uma frase<input class="inp" data-i="${i}" data-k="summary" maxlength="200" value="${esc(it.summary)}"></label>
+            <label class="lbl">Para que serve<textarea class="inp" data-i="${i}" data-k="purpose" rows="3" maxlength="2000">${esc(it.purpose)}</textarea></label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+              <label class="lbl">IA usada<select class="inp" data-i="${i}" data-k="ia">${IAS.map((x) => `<option${x === it.ia ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+              <label class="lbl">Categoria<select class="inp" data-i="${i}" data-k="cat">${CATS.map((x) => `<option${x === it.cat ? ' selected' : ''}>${x}</option>`).join('')}</select></label>
+            </div>
+            <label class="lbl">Pasta de anexos no Google Drive (opcional)<input class="inp" data-i="${i}" data-k="drive" maxlength="300" placeholder="https://drive.google.com/drive/folders/..." value="${esc(it.drive)}">
+              <span class="hint">Compartilhe a pasta como "Qualquer pessoa com o link pode ver".</span></label>
+          </div></details>`}
+      </div>`;
+    }).join('');
+  }
+  box.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-k]'); if (!el) return;
+    items[+el.dataset.i][el.dataset.k] = el.value.trim(); render();
   });
-  const readFile = (f) => {
-    if (!f) return;
-    if (f.size > 550000) { toast('Arquivo grande demais (máx. 500 KB)'); return; }
-    const r = new FileReader();
-    r.onload = () => { md.value = r.result; showInfo(); info.textContent = `${f.name} carregado · ` + info.textContent; };
-    r.readAsText(f, 'utf-8');
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    items.splice(+b.dataset.rm, 1); render();
+  });
+  const readFiles = (files) => {
+    [...files].forEach((f) => {
+      if (f.size > 650000) { toast(`${f.name}: arquivo grande demais`); return; }
+      const r = new FileReader();
+      r.onload = () => addItem(r.result, f.name);
+      r.readAsText(f, 'utf-8');
+    });
   };
-  file.onchange = () => readFile(file.files[0]);
+  const drop = document.getElementById('drop'), file = document.getElementById('file');
+  file.onchange = () => { readFiles(file.files); file.value = ''; };
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.style.borderColor = '#2B59C3'; });
   drop.addEventListener('dragleave', () => { drop.style.borderColor = ''; });
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.style.borderColor = ''; readFile(e.dataTransfer.files[0]); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.style.borderColor = ''; readFiles(e.dataTransfer.files); });
+  document.getElementById('addPaste').onclick = () => {
+    const ta = document.getElementById('paste'); if (!ta.value.trim()) return;
+    addItem(ta.value, 'Texto colado'); ta.value = ''; document.getElementById('pasteBox').open = false;
+  };
 
-  document.getElementById('f').onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const v = { title: fd.get('title').trim(), summary: fd.get('summary').trim(), purpose: fd.get('purpose').trim(), ia: fd.get('ia'), cat: fd.get('cat'), drive: fd.get('drive').trim(), md: md.value.trim() };
+  pubBtn.onclick = async () => {
     const msg = document.getElementById('msg');
-    const fail = (t) => { msg.innerHTML = `<p class="note err" style="margin:0">${t}</p>`; msg.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
-    if (!v.title || !v.summary) return fail('Preencha o título e a frase do que o projeto faz.');
-    if (v.md.length < 50) return fail('Cole ou anexe o relato gerado pela IA.');
-    if (v.md.length > 600000) return fail('O relato passou do limite de 600 mil caracteres.');
-    if (v.drive && !/^https:\/\/drive\.google\.com\//.test(v.drive)) return fail('O link de anexos precisa ser de uma pasta do Google Drive.');
+    const fail = (t) => { msg.innerHTML = `<p class="note err" style="margin:0">${t}</p>`; };
+    msg.innerHTML = '';
+    const todo = items.filter((it) => it.status !== 'ok');
+    if (!todo.length) return fail('Suba pelo menos um arquivo .md.');
     if ([...document.querySelectorAll('.ck')].some((c) => !c.checked)) return fail('Confirme os três itens antes de publicar.');
-    const found = scan([v.title, v.summary, v.purpose, v.md].join('\n'));
-    if (found.length) return fail(`Encontramos possíveis dados reais no relato. Troque por dados fictícios e tente de novo:<br>${found.map(esc).join('<br>')}`);
-    const btn = document.getElementById('pub'); btn.disabled = true; btn.textContent = 'Publicando...';
-    try {
-      const ref = await addDoc(collection(db, 'projects'), { ...v, authorUid: S.user.uid, authorName: S.profile.name, util: 0, hidden: false, createdAt: serverTimestamp() });
-      S.projects = null; toast('Projeto publicado'); go(`#/p/${ref.id}`);
-    } catch (err) { console.error(err); btn.disabled = false; btn.textContent = 'Publicar na bancada'; fail('Não foi possível publicar. Tente de novo.'); }
+    if (todo.some((it) => problems(it).length)) { render(); return fail('Corrija os itens marcados em vermelho antes de publicar.'); }
+    pubBtn.disabled = true; pubBtn.textContent = 'Publicando...';
+    let ok = 0, lastId = null;
+    for (const it of todo) {
+      try {
+        const ref = await addDoc(collection(db, 'projects'), {
+          title: it.title, summary: it.summary, purpose: it.purpose, ia: it.ia, cat: it.cat, drive: it.drive, md: it.md,
+          authorUid: S.user.uid, authorName: S.profile.name, util: 0, hidden: false, createdAt: serverTimestamp(),
+        });
+        it.status = 'ok'; ok++; lastId = ref.id;
+      } catch (err) { console.error(err); it.status = 'Não foi possível publicar este. Tente de novo.'; }
+    }
+    S.projects = null; render();
+    pubBtn.disabled = false; pubBtn.textContent = 'Publicar';
+    if (ok === todo.length) {
+      toast(ok > 1 ? `${ok} projetos publicados` : 'Projeto publicado');
+      go(ok === 1 ? `#/p/${lastId}` : '#/meus');
+    } else fail(`${ok} de ${todo.length} publicados. Os que falharam continuam na lista.`);
   };
 }
 
