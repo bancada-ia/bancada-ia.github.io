@@ -20,7 +20,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn() && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['name', 'how', 'email', 'status', 'photo', 'createdAt'])
         && str(request.resource.data.name, 60)
+        && (!('photo' in request.resource.data) || str(request.resource.data.photo, 500))
         && str(request.resource.data.how, 200)
         && request.resource.data.email == request.auth.token.email
         && (request.resource.data.status == 'pending'
@@ -37,7 +40,10 @@ service cloud.firestore {
       allow read: if approved()
         && (resource.data.hidden == false || isAdmin() || resource.data.authorUid == request.auth.uid);
       allow create: if approved()
+        && request.resource.data.keys().hasOnly(['title', 'summary', 'purpose', 'ia', 'cat', 'drive', 'md',
+             'authorUid', 'authorName', 'util', 'hidden', 'createdAt'])
         && request.resource.data.authorUid == request.auth.uid
+        && request.resource.data.authorName == me().name
         && request.resource.data.hidden == false
         && request.resource.data.util == 0
         && str(request.resource.data.title, 120)
@@ -72,6 +78,7 @@ service cloud.firestore {
     // Denúncias
     match /reports/{rid} {
       allow create: if approved()
+        && request.resource.data.keys().hasOnly(['projectId', 'projectTitle', 'reason', 'uid', 'name', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && str(request.resource.data.reason, 500);
       allow read, delete: if isAdmin();
@@ -80,6 +87,7 @@ service cloud.firestore {
     // Sugestões e críticas
     match /suggestions/{sid} {
       allow create: if approved()
+        && request.resource.data.keys().hasOnly(['tipo', 'text', 'anon', 'uid', 'name', 'createdAt'])
         && request.resource.data.uid == request.auth.uid
         && str(request.resource.data.text, 3000)
         && str(request.resource.data.tipo, 20);

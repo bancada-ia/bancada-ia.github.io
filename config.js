@@ -1,3 +1,6 @@
+// Configuração web do Firebase. A apiKey é pública por natureza (vai para o navegador
+// de qualquer visitante); a proteção está nas regras do Firestore (firestore.rules)
+// e na restrição da chave no Google Cloud (referenciador HTTP + APIs permitidas).
 export const firebaseConfig = {
   apiKey: 'AIzaSyAg4jV9d3fMCaslbQnOjotsn9y_Ao2Tu8I',
   authDomain: 'bancada-31957.firebaseapp.com',
